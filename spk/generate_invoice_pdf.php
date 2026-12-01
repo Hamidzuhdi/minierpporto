@@ -400,8 +400,8 @@ ob_start();
                     <td class="text-right"<?php echo $diskon_style; ?>>Rp <?php echo number_format($discount_amount, 0, ',', '.'); ?></td>
                 </tr>
                 <tr class="grand-total">
-                    <td><strong>Total Bayar:</strong></td>
-                    <td class="text-right"><strong>Rp <?php echo number_format($total_bayar, 0, ',', '.'); ?></strong></td>
+                    <td style="padding: 10px 6px; background-color: #ffa726; color: #000000; font-size: 15px; border: 3px solid #e65100; border-right: none;"><strong>Total Bayar:</strong></td>
+                    <td class="text-right" style="padding: 10px 6px; background-color: #ffa726; color: #000000; font-size: 15px; border: 3px solid #e65100; border-left: none;"><strong>Rp <?php echo number_format($total_bayar, 0, ',', '.'); ?></strong></td>
                 </tr>
             </table>
         </div>
