@@ -1,0 +1,82 @@
+name: CI - Cek PR (PHP & File Sensitif)
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  cek-pr:
+    name: Validasi Syntax PHP & Keamanan File
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          # Sesuaikan jika versi PHP di server staging berbeda
+          php-version: '8.3'
+          coverage: none
+
+      - name: Cek file sensitif di PR
+        shell: bash
+        run: |
+          set -euo pipefail
+          HAS_BLOCKED=0
+
+          while IFS= read -r -d '' file; do
+            base="$(basename "$file")"
+            lower="${base,,}"
+
+            # Izinkan file template environment
+            if [[ "$lower" == ".env.example" || "$lower" == ".env.sample" || "$lower" == ".env.template" ]]; then
+              continue
+            fi
+
+            if [[ "$lower" == ".env" || "$lower" == .env.* || "$lower" == *.pem || "$lower" == *.key || "$lower" == "id_rsa" || "$lower" == "id_ed25519" || "$lower" == *.sql ]]; then
+              echo "::error file=${file}::File sensitif terdeteksi di PR: ${file}"
+              HAS_BLOCKED=1
+            fi
+          done < <(git diff --name-only -z --diff-filter=ACMR HEAD^1 HEAD)
+
+          if [[ "$HAS_BLOCKED" -ne 0 ]]; then
+            echo "Hapus file sensitif dari commit dan pastikan masuk .gitignore sebelum merge."
+            exit 1
+          fi
+
+          echo "Aman: tidak ada file sensitif yang ikut ter-commit."
+
+      - name: Cek syntax PHP (php -l) pada file yang diubah
+        shell: bash
+        run: |
+          set -euo pipefail
+          HAS_ERROR=0
+          COUNT=0
+
+          while IFS= read -r -d '' file; do
+            if [[ "$file" == *.php && -f "$file" ]]; then
+              COUNT=$((COUNT + 1))
+              echo "Memeriksa: $file"
+              if ! php -l "$file"; then
+                echo "::error file=${file}::Syntax error PHP ditemukan di ${file}"
+                HAS_ERROR=1
+              fi
+            fi
+          done < <(git diff --name-only -z --diff-filter=ACMR HEAD^1 HEAD)
+
+          if [[ "$COUNT" -eq 0 ]]; then
+            echo "Tidak ada file PHP yang ditambahkan atau diubah pada PR ini."
+          elif [[ "$HAS_ERROR" -ne 0 ]]; then
+            echo "Ditemukan error syntax PHP. Perbaiki sebelum merge."
+            exit 1
+          else
+            echo "Lolos: semua ($COUNT) file PHP bebas syntax error."
+          fi
